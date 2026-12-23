@@ -1,7 +1,7 @@
 //! Several TVs, one bridge: which Room a session belongs to, and which Room
 //! has the lights. The bridge streams to one Area at a time, so Rooms take turns.
 
-use crate::config::TurnMode;
+use crate::config::{TurnMode, TurnsConfig};
 use crate::jellyfin::NowPlaying;
 use crate::player::PAUSE_TIMEOUT;
 use std::time::{Duration, Instant};
@@ -17,18 +17,15 @@ pub fn room_of(device: &str, client: &str, devices: &[Option<String>]) -> Option
         .or_else(|| devices.iter().position(Option::is_none))
 }
 
-/// A Room keeps its turn this long after its film ends: the next episode
-/// starts within it.
-const BETWEEN_EPISODES: Duration = Duration::from_secs(10);
-
 /// Whose turn it is: the Room that started playing first keeps the lights
 /// until it stops, then the one that started next; or, by priority, the first
 /// one in order that plays. Paused for long, its lights are back to normal
 /// already: another Room may take them. A Room given the lights by hand keeps
 /// them the same way, whatever the mode.
-#[derive(Default)]
 pub struct Turn {
     mode: TurnMode,
+    /// How long the holder keeps the lights once stopped.
+    keep: Duration,
     holder: Option<usize>,
     /// The holder got the lights by hand.
     given: bool,
@@ -39,8 +36,9 @@ pub struct Turn {
 }
 
 impl Turn {
-    pub fn new(mode: TurnMode) -> Self {
-        Self { mode, ..Default::default() }
+    pub fn new(cfg: &TurnsConfig) -> Self {
+        let keep = Duration::from_secs(cfg.keep_seconds.into());
+        Self { mode: cfg.mode, keep, holder: None, given: false, quiet_since: None, started: Vec::new() }
     }
 
     /// Gives the lights to a Room, until it stops.
@@ -60,7 +58,7 @@ impl Turn {
         }
         let quiet = self.holder.filter(|&h| !runs(h)).map(|_| self.quiet_since.unwrap_or(now));
         let kept = self.holder.filter(|&h| {
-            let patience = if session(h).is_some() { PAUSE_TIMEOUT } else { BETWEEN_EPISODES };
+            let patience = if session(h).is_some() { PAUSE_TIMEOUT } else { self.keep };
             quiet.is_none_or(|since| now - since < patience)
         });
         let due = match self.mode {
@@ -88,6 +86,12 @@ impl Turn {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    const BETWEEN_EPISODES: Duration = Duration::from_secs(10);
+
+    fn turn_in(mode: TurnMode) -> Turn {
+        Turn::new(&TurnsConfig { mode, keep_seconds: 10, ..Default::default() })
+    }
 
     fn np(paused: bool) -> Option<NowPlaying> {
         Some(NowPlaying {
@@ -119,7 +123,7 @@ mod tests {
     #[test]
     fn the_first_room_keeps_the_lights_until_it_stops() {
         let now = Instant::now();
-        let mut turn = Turn::default();
+        let mut turn = turn_in(TurnMode::First);
         assert_eq!(turn.next(&[None, np(false)], now), Some(1));
         assert_eq!(turn.next(&[np(false), np(false)], now), Some(1));
         assert_eq!(turn.next(&[np(false), None], now), Some(1), "maybe between two episodes");
@@ -131,7 +135,7 @@ mod tests {
     #[test]
     fn the_next_episode_keeps_the_lights_from_another_room() {
         let now = Instant::now();
-        let mut turn = Turn::default();
+        let mut turn = turn_in(TurnMode::First);
         turn.next(&[None, np(false)], now);
         turn.next(&[np(false), None], now);
         let later = now + BETWEEN_EPISODES / 2;
@@ -142,7 +146,7 @@ mod tests {
     #[test]
     fn by_priority_a_higher_room_takes_the_lights_and_gives_them_back() {
         let now = Instant::now();
-        let mut turn = Turn::new(TurnMode::Priority);
+        let mut turn = turn_in(TurnMode::Priority);
         assert_eq!(turn.next(&[None, np(false)], now), Some(1));
         assert_eq!(turn.next(&[np(false), np(false)], now), Some(0), "even mid-film");
         assert_eq!(turn.next(&[np(true), np(false)], now), Some(0), "a short pause keeps them");
@@ -154,7 +158,7 @@ mod tests {
     fn a_room_given_the_lights_keeps_them_until_it_stops() {
         for mode in [TurnMode::First, TurnMode::Priority] {
             let now = Instant::now();
-            let mut turn = Turn::new(mode);
+            let mut turn = turn_in(mode);
             turn.next(&[np(false), np(false)], now);
             turn.give(1);
             assert_eq!(turn.next(&[np(false), np(false)], now), Some(1));
@@ -171,7 +175,7 @@ mod tests {
     #[test]
     fn the_room_that_started_next_comes_next() {
         let now = Instant::now();
-        let mut turn = Turn::default();
+        let mut turn = turn_in(TurnMode::First);
         turn.next(&[None, np(false), None], now);
         turn.next(&[None, np(false), np(false)], now);
         turn.next(&[np(false), np(false), np(false)], now);
@@ -182,7 +186,7 @@ mod tests {
     #[test]
     fn a_long_pause_gives_the_lights_to_a_room_that_plays() {
         let now = Instant::now() + Duration::from_secs(100);
-        let mut turn = Turn::default();
+        let mut turn = turn_in(TurnMode::First);
         turn.next(&[np(false), np(false)], now);
         assert_eq!(turn.next(&[np(true), np(false)], now), Some(0));
         assert_eq!(turn.next(&[np(true), np(false)], now + PAUSE_TIMEOUT / 2), Some(0), "a short pause keeps them");
@@ -193,7 +197,7 @@ mod tests {
     #[test]
     fn a_session_left_paused_never_makes_another_room_wait() {
         let now = Instant::now() + Duration::from_secs(100);
-        let mut turn = Turn::default();
+        let mut turn = turn_in(TurnMode::First);
         assert_eq!(turn.next(&[np(true), None], now), Some(0));
         assert_eq!(turn.next(&[np(true), np(false)], now), Some(1));
     }
@@ -205,7 +209,7 @@ mod tests {
         fn a_room_that_plays_is_never_left(
             steps in prop::collection::vec((0u64..60, prop::collection::vec(prop::option::of(any::<bool>()), 3)), 1..40),
         ) {
-            let (mut turn, mut now, mut last) = (Turn::default(), Instant::now() + Duration::from_secs(100), None);
+            let (mut turn, mut now, mut last) = (turn_in(TurnMode::First), Instant::now() + Duration::from_secs(100), None);
             for (dt, rooms) in steps {
                 now += Duration::from_secs(dt);
                 let playing: Vec<_> = rooms.iter().map(|p| p.and_then(np)).collect();

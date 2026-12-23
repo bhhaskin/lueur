@@ -49,8 +49,9 @@ export type Config = {
   /** By id; kept but unused while `rooms_on` is off. */
   rooms: Record<string, Room>;
   rooms_on: boolean;
-  /** Who gets the lights when several rooms play; `order` lists room ids, highest first. */
-  turns: { mode: "first" | "priority"; order: string[] };
+  /** Who gets the lights when several rooms play; `order` lists room ids, highest first.
+   *  One keeps them `keep_seconds` after its film ends, for the next episode. */
+  turns: { mode: "first" | "priority"; order: string[]; keep_seconds: number };
   auto_analyze: boolean;
   lights_on: boolean;
   auto_scan_minutes: number;

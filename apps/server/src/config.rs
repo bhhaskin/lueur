@@ -50,12 +50,21 @@ pub struct Room {
 }
 
 /// Who gets the lights when several Rooms play.
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct TurnsConfig {
     pub mode: TurnMode,
     /// Room ids, highest priority first; the ones missing come last.
     pub order: Vec<String>,
+    /// How long a Room keeps the lights from the others after its film ends,
+    /// so the next episode still has them (seconds).
+    pub keep_seconds: u32,
+}
+
+impl Default for TurnsConfig {
+    fn default() -> Self {
+        Self { mode: TurnMode::First, order: Vec::new(), keep_seconds: 60 }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize, Serialize)]

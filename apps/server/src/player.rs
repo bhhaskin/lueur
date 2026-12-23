@@ -335,7 +335,7 @@ impl Player {
         let mut loading: Option<Loading> = None;
         let mut paused_since: Option<Instant> = None;
         let mut retry_track_at = Instant::now();
-        let mut turn = Turn::new(self.cfg.turns.mode);
+        let mut turn = Turn::new(&self.cfg.turns);
         // The Room of the film in `current`.
         let mut film_room: Option<usize> = None;
         let mut still: Option<(PathBuf, Track)> = None;

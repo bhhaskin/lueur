@@ -4,13 +4,16 @@ import { api } from "../../api";
 import { useApp } from "../../context";
 import { Alert, Button, Card, Pill } from "../../ui";
 
-/** Several rooms play: who has the lights, and a button to give them to another. */
+/** A room plays without the lights: who has them, and a button to give them to another. */
 export function TurnCard() {
   const { cfg, status, setRoom } = useApp();
   const [asked, setAsked] = useState<string>();
   const [error, setError] = useState<string>();
   const playing = (status?.player.rooms ?? []).filter((r) => r.playing && cfg.rooms[r.id]);
-  if (playing.length < 2) return null;
+  const holder = status?.player.room;
+  if (playing.every((r) => r.id === holder)) return null;
+  // The one with the lights stopped, and keeps them for its next episode.
+  const waiting = !!holder && !playing.some((r) => r.id === holder);
 
   const give = async (id: string) => {
     setAsked(id);
@@ -29,7 +32,9 @@ export function TurnCard() {
 
   return (
     <Card className="px-5 py-4">
-      <p className="text-sm font-medium">Several rooms are playing</p>
+      <p className="text-sm font-medium">
+        {waiting ? `${cfg.rooms[holder]?.name || `Room ${holder}`} keeps the lights for its next episode` : "Several rooms are playing"}
+      </p>
       <ul className="mt-2 divide-y divide-white/[0.05]">
         {playing.map((r) => (
           <li key={r.id} className="flex min-h-13 items-center justify-between gap-4 py-2">
@@ -37,7 +42,7 @@ export function TurnCard() {
               <p className="text-sm">{cfg.rooms[r.id].name || `Room ${r.id}`}</p>
               <p className="truncate text-xs text-zinc-500">{r.playing}</p>
             </div>
-            {r.id === status?.player.room ? (
+            {r.id === holder ? (
               <Pill tone="green">Has the lights</Pill>
             ) : (
               <Button onClick={() => give(r.id)} loading={asked === r.id} disabled={!!asked} icon={<Lightbulb className="size-4" />}>

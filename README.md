@@ -97,7 +97,7 @@ The image is amd64, tagged `latest`, `x.y` and `x.y.z`. `--device /dev/dri` is o
 
 ### 🛋️ Several TVs
 
-With an entertainment area per TV, switch **Settings → TVs** to **Several rooms**: each room ties a Jellyfin device to its area, with its own look and sync offset. The bridge streams to one area at a time, so the first room to play keeps the lights until it stops. Or pick **By priority** and order the rooms: the highest one that plays gets the lights, even in the middle of another room's film. Either way, a room paused for 30 seconds lets another one take them. While several rooms play, the Now page has a button to give the lights to another one, until it stops. **One TV** goes back to a single area; your rooms are kept for when you switch again.
+With an entertainment area per TV, switch **Settings → TVs** to **Several rooms**: each room ties a Jellyfin device to its area, with its own look and sync offset. The bridge streams to one area at a time, so the first room to play keeps the lights until it stops. Or pick **By priority** and order the rooms: the highest one that plays gets the lights, even in the middle of another room's film. Either way, a room paused for 30 seconds lets another one take them, and one that stops keeps them for a minute, so its next episode still has them (**Between episodes**, `keep_seconds`). The Now page has a button to give the lights to another room that plays, until it stops. **One TV** goes back to a single area; your rooms are kept for when you switch again.
 
 The same settings live in `lueur.json`, by room id. They replace `hue.area`, `jellyfin.device` and `look`, unless `rooms_on` is `false`:
 
@@ -106,7 +106,7 @@ The same settings live in `lueur.json`, by room id. They replace `hue.area`, `je
   "1": { "name": "Living room", "device": "Apple TV", "area": "Living room", "look": { "offset_ms": 100 } },
   "2": { "name": "Bedroom", "device": "Roku", "area": "Bedroom" }
 },
-"turns": { "mode": "priority", "order": ["2", "1"] }
+"turns": { "mode": "priority", "order": ["2", "1"], "keep_seconds": 60 }
 ```
 
 ## 🎞️ WLED strip

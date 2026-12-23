@@ -126,6 +126,24 @@ export function RoomsStep({ done, locked }: { done: boolean; locked: boolean }) 
               : "The room that started first keeps the lights until it stops."}
             {" "}A room paused for 30 seconds lets another one take them.
           </p>
+          <p className="mt-5 mb-2 text-sm font-medium">Between episodes</p>
+          <div className="max-w-xs">
+            <Segmented
+              label="Between episodes"
+              value={cfg.turns.keep_seconds}
+              onChange={(keep_seconds) => send({ turns: { keep_seconds } })}
+              options={[
+                { value: 0, label: "Off" },
+                { value: 30, label: "30 s" },
+                { value: 60, label: "1 min" },
+                { value: 120, label: "2 min" },
+                { value: 300, label: "5 min" },
+              ]}
+            />
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">
+            How long a room that stops keeps the lights from the others, so its next episode still has them.
+          </p>
         </div>
       )}
     </Step>
