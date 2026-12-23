@@ -3,11 +3,12 @@ import { useState } from "react";
 import { api, useLoad } from "../../api";
 import { AreaView } from "../../components/AreaView";
 import { useApp } from "../../context";
-import { Alert, Pill } from "../../ui";
+import { Alert, Button, Pill } from "../../ui";
+import { firstRooms } from "./RoomsStep";
 import { Choice, Step } from "./Step";
 
 export function AreaStep({ done, locked }: { done: boolean; locked: boolean }) {
-  const { cfg, status, patch } = useApp();
+  const { cfg, status, patch, room } = useApp();
   const [open, setOpen] = useState(!done);
   const areas = useLoad(() => (cfg.paired ? api.areas() : Promise.resolve([])), [cfg.paired, cfg.hue.bridge]);
   const current = cfg.hue.area ?? undefined;
@@ -43,7 +44,7 @@ export function AreaStep({ done, locked }: { done: boolean; locked: boolean }) {
                 <AreaView
                   compact
                   channels={a.channels.map((c) => ({ id: c.channel_id, x: c.position.x, z: c.position.z }))}
-                  onChannel={selected ? (id) => api.test(id).catch(() => {}) : undefined}
+                  onChannel={selected ? (id) => api.test(room, id).catch(() => {}) : undefined}
                 />
                 <div className="flex items-center justify-between">
                   <p className="flex items-center gap-2 text-sm font-medium">
@@ -62,6 +63,12 @@ export function AreaStep({ done, locked }: { done: boolean; locked: boolean }) {
             No entertainment area on this bridge. Create one in the Hue app (Settings → Entertainment areas), then come back.
           </p>
         )
+      )}
+      {!!areas.data && areas.data.length > 1 && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+          <p className="text-sm text-zinc-500">TVs in several rooms? Give each one its own area, look and sync offset.</p>
+          <Button onClick={() => patch({ rooms: firstRooms(cfg, areas.data!) })}>Set up rooms</Button>
+        </div>
       )}
     </Step>
   );

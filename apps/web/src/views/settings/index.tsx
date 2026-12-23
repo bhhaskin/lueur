@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { setupSteps, useApp } from "../../context";
+import { roomIds, setupSteps, useApp } from "../../context";
 import { PageHeader, Segmented } from "../../ui";
 import { AnalysisSettings } from "./AnalysisSettings";
 import { AreaStep } from "./AreaStep";
 import { BridgeStep } from "./BridgeStep";
 import { JellyfinStep } from "./JellyfinStep";
 import { LibrariesStep } from "./LibrariesStep";
+import { RoomsStep } from "./RoomsStep";
 import { WledStep } from "./WledStep";
 
 type Lights = "hue" | "wled";
@@ -47,7 +48,11 @@ export function SettingsView() {
         ) : (
           <>
             <BridgeStep done={s.bridge} />
-            <AreaStep done={s.area} locked={!s.bridge} />
+            {roomIds(cfg).length ? (
+              <RoomsStep done={s.area} locked={!s.bridge} />
+            ) : (
+              <AreaStep done={s.area} locked={!s.bridge} />
+            )}
           </>
         )}
         <JellyfinStep n={lights === "wled" ? 2 : 3} done={s.jellyfin} />
