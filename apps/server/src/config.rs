@@ -20,6 +20,8 @@ pub struct Config {
     /// Rooms by id, when there are several TVs: they replace `hue.area`,
     /// `jellyfin.device` and `look`. A map, so a config patch can change one.
     pub rooms: BTreeMap<String, Room>,
+    /// Off: back to a single TV, the Rooms are kept for later.
+    pub rooms_on: bool,
     pub turns: TurnsConfig,
     /// Automatically analyze a film that is played without a track yet.
     pub auto_analyze: bool,
@@ -129,6 +131,7 @@ impl Default for Config {
             path_map: Vec::new(),
             look: Look::default(),
             rooms: BTreeMap::new(),
+            rooms_on: true,
             turns: TurnsConfig::default(),
             auto_analyze: true,
             jobs: 1,
@@ -247,10 +250,10 @@ impl Config {
         Ok(())
     }
 
-    /// The Rooms lueur follows, with their ids, in `turns.order`. Without any set, or with a WLED Strip
-    /// (there is only one), a single Room made of the settings outside `rooms`.
+    /// The Rooms lueur follows, with their ids, in `turns.order`. Without any, with
+    /// `rooms_on` off, or with a WLED Strip (there is only one), a single Room made of the settings outside `rooms`.
     pub fn rooms(&self) -> Vec<(String, Room)> {
-        if !self.rooms.is_empty() && self.wled.host.is_empty() {
+        if self.rooms_on && !self.rooms.is_empty() && self.wled.host.is_empty() {
             let rank = |id: &String| self.turns.order.iter().position(|o| o == id).unwrap_or(usize::MAX);
             let mut rooms: Vec<_> = self.rooms.clone().into_iter().collect();
             rooms.sort_by_key(|(id, _)| rank(id));
@@ -328,6 +331,10 @@ mod tests {
         let ids = |c: &Config| c.rooms().into_iter().map(|(id, _)| id).collect::<Vec<_>>();
         assert_eq!(ids(&c), ["1"]);
         assert_eq!(c.looks()["1"].offset_ms, 0.0);
+        // Switched off, the Rooms wait and the old settings apply.
+        c.rooms_on = false;
+        assert_eq!((ids(&c), c.rooms.len()), (vec![String::new()], 1));
+        c.rooms_on = true;
         // The Strip is one output: Rooms don't apply to it.
         c.wled.host = "192.168.1.80".into();
         assert_eq!(ids(&c), [""]);

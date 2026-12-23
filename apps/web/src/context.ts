@@ -33,7 +33,7 @@ export type View = keyof typeof views;
 export function roomIds(cfg: Config) {
   const rank = (id: string) => (cfg.turns.order.includes(id) ? cfg.turns.order.indexOf(id) : Infinity);
   // The ids missing from the order come last, and Infinity - Infinity is NaN: compare, don't subtract.
-  return cfg.wled.host ? [] : Object.keys(cfg.rooms).sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1));
+  return cfg.wled.host || !cfg.rooms_on ? [] : Object.keys(cfg.rooms).sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1));
 }
 
 /** A room's lights, with their colors when they are the ones in use. */

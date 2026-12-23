@@ -1,15 +1,14 @@
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { type Area, api, type Config, type Room, useLoad } from "../../api";
+import { api, type Config, type Room, useLoad } from "../../api";
 import { roomIds, useApp } from "../../context";
 import { Alert, Button, Field, Input, Segmented, Select } from "../../ui";
 import { Step } from "./Step";
 
 /** From one TV to several: what is set today becomes the first room, the next one starts from its Look. */
-export function firstRooms(cfg: Config, areas: Area[]): Record<string, Room> {
-  const area = areas.find((a) => a.id === cfg.hue.area || a.metadata.name === cfg.hue.area);
+export function firstRooms(cfg: Config, area?: string | null): Record<string, Room> {
   return {
-    1: { name: area?.metadata.name ?? "Room 1", device: cfg.jellyfin.device, area: cfg.hue.area, look: cfg.look },
+    1: { name: area ?? "Room 1", device: cfg.jellyfin.device, area: cfg.hue.area, look: cfg.look },
     2: { name: "Room 2", look: { ...cfg.look, offset_ms: 0 } },
   };
 }

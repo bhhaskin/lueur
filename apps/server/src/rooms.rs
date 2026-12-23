@@ -24,11 +24,14 @@ const BETWEEN_EPISODES: Duration = Duration::from_secs(10);
 /// Whose turn it is: the Room that started playing first keeps the lights
 /// until it stops, then the one that started next; or, by priority, the first
 /// one in order that plays. Paused for long, its lights are back to normal
-/// already: another Room may take them.
+/// already: another Room may take them. A Room given the lights by hand keeps
+/// them the same way, whatever the mode.
 #[derive(Default)]
 pub struct Turn {
     mode: TurnMode,
     holder: Option<usize>,
+    /// The holder got the lights by hand.
+    given: bool,
     /// Since when the holder is paused or stopped.
     quiet_since: Option<Instant>,
     /// The Rooms that play, in the order they started.
@@ -38,6 +41,11 @@ pub struct Turn {
 impl Turn {
     pub fn new(mode: TurnMode) -> Self {
         Self { mode, ..Default::default() }
+    }
+
+    /// Gives the lights to a Room, until it stops.
+    pub fn give(&mut self, room: usize) {
+        (self.holder, self.quiet_since, self.given) = (Some(room), None, true);
     }
 
     /// The Room to follow at `now`, from what each one plays.
@@ -56,6 +64,7 @@ impl Turn {
             quiet.is_none_or(|since| now - since < patience)
         });
         let due = match self.mode {
+            _ if self.given && kept.is_some() => kept,
             TurnMode::First => kept.or(self.started.first().copied()),
             // The Rooms come in order.
             TurnMode::Priority => self.started.iter().copied().chain(kept).min(),
@@ -69,6 +78,7 @@ impl Turn {
             // First seen paused (a session left behind): it makes nobody wait.
             next.filter(|&i| !runs(i)).map(|_| now.checked_sub(PAUSE_TIMEOUT).unwrap_or(now))
         };
+        self.given &= kept.is_some() && next == self.holder;
         self.holder = next;
         next
     }
@@ -138,6 +148,24 @@ mod tests {
         assert_eq!(turn.next(&[np(true), np(false)], now), Some(0), "a short pause keeps them");
         assert_eq!(turn.next(&[np(true), np(false)], now + PAUSE_TIMEOUT), Some(1));
         assert_eq!(turn.next(&[np(false), np(false)], now + PAUSE_TIMEOUT), Some(0), "back as soon as it resumes");
+    }
+
+    #[test]
+    fn a_room_given_the_lights_keeps_them_until_it_stops() {
+        for mode in [TurnMode::First, TurnMode::Priority] {
+            let now = Instant::now();
+            let mut turn = Turn::new(mode);
+            turn.next(&[np(false), np(false)], now);
+            turn.give(1);
+            assert_eq!(turn.next(&[np(false), np(false)], now), Some(1));
+            assert_eq!(turn.next(&[np(false), np(true)], now), Some(1), "a short pause keeps them");
+            assert_eq!(turn.next(&[np(false), np(false)], now + PAUSE_TIMEOUT), Some(1));
+            assert_eq!(turn.next(&[np(false), None], now + PAUSE_TIMEOUT), Some(1), "maybe between two episodes");
+            let stopped = now + PAUSE_TIMEOUT + BETWEEN_EPISODES;
+            assert_eq!(turn.next(&[np(false), None], stopped), Some(0));
+            // Only that once: the mode decides again.
+            assert_eq!(turn.next(&[np(false), np(false)], stopped), Some(0));
+        }
     }
 
     #[test]

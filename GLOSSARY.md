@@ -21,7 +21,7 @@ A TV: the Jellyfin device that plays on it, the Area around it, and its own Look
 _Avoid_: Zone, profile, setup
 
 **Turn**:
-A Room's hold on the lights: the Bridge streams to one Area at a time, so Rooms take turns, the first to play or by priority.
+A Room's hold on the lights: the Bridge streams to one Area at a time, so Rooms take turns, the first to play, by priority, or given by hand.
 _Avoid_: Lock, slot
 
 **Channel**:

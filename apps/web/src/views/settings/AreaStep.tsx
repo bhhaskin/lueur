@@ -3,8 +3,7 @@ import { useState } from "react";
 import { api, useLoad } from "../../api";
 import { AreaView } from "../../components/AreaView";
 import { useApp } from "../../context";
-import { Alert, Button, Pill } from "../../ui";
-import { firstRooms } from "./RoomsStep";
+import { Alert, Pill } from "../../ui";
 import { Choice, Step } from "./Step";
 
 export function AreaStep({ done, locked }: { done: boolean; locked: boolean }) {
@@ -63,12 +62,6 @@ export function AreaStep({ done, locked }: { done: boolean; locked: boolean }) {
             No entertainment area on this bridge. Create one in the Hue app (Settings → Entertainment areas), then come back.
           </p>
         )
-      )}
-      {!!areas.data && areas.data.length > 1 && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
-          <p className="text-sm text-zinc-500">TVs in several rooms? Give each one its own area, look and sync offset.</p>
-          <Button onClick={() => patch({ rooms: firstRooms(cfg, areas.data!) })}>Set up rooms</Button>
-        </div>
       )}
     </Step>
   );

@@ -55,6 +55,8 @@ pub struct RoomStatus {
     pub area: Option<String>,
     /// Always black here.
     pub channels: Vec<LiveChannel>,
+    /// The film it plays, with or without the lights.
+    pub playing: Option<String>,
     /// Why this Room has no lights (Area deleted…); the others still work.
     pub error: Option<String>,
 }
@@ -95,6 +97,8 @@ pub struct Live {
     pub status: Mutex<Status>,
     pub hold: Mutex<Option<Hold>>,
     pub test: Mutex<Option<TestPattern>>,
+    /// The Room the user gives the lights to, by id, until the player sees it.
+    pub give: Mutex<Option<String>>,
     /// The user switched the lights off: films leave them alone.
     pub off: std::sync::atomic::AtomicBool,
 }
@@ -215,7 +219,8 @@ impl Player {
         };
         let (mut rooms, mut statuses, mut first_error) = (Vec::new(), Vec::new(), None);
         for (id, room) in cfg.rooms() {
-            let mut status = RoomStatus { id: id.clone(), area: None, channels: Vec::new(), error: None };
+            let mut status =
+                RoomStatus { id: id.clone(), area: None, channels: Vec::new(), playing: None, error: None };
             let output = match output(&cfg, &room, &areas) {
                 Ok((area, channels, sink)) => {
                     info!("{}\"{area}\": {} channel(s)", label(&room.name), channels.len());
@@ -353,6 +358,14 @@ impl Player {
                 let mut playing = rx.borrow_and_update().clone();
                 for (np, room) in playing.iter_mut().zip(&self.rooms) {
                     np.take_if(|_| room.output.is_none());
+                }
+                for (i, status) in self.live.status().rooms.iter_mut().enumerate() {
+                    status.playing = playing.get(i).and_then(Option::as_ref).map(|np| np.name.clone());
+                }
+                let given = self.live.give.lock().unwrap().take();
+                let given = given.and_then(|id| self.rooms.iter().position(|r| r.id == id));
+                if let Some(i) = given.filter(|&i| playing.get(i).is_some_and(Option::is_some)) {
+                    turn.give(i);
                 }
                 let room = turn.next(&playing, now);
                 if room != film_room {

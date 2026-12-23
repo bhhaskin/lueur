@@ -146,6 +146,7 @@ pub async fn serve(path: PathBuf, cfg: Config, port: u16) -> anyhow::Result<()> 
         .route("/api/barcode", get(barcode))
         .route("/api/calibration.mp4", get(calibration))
         .route("/api/hold", axum::routing::put(put_hold).delete(delete_hold))
+        .route("/api/lights", axum::routing::put(give_lights))
         .route("/api/fs", get(fs))
         .fallback(web)
         .with_state(app.clone());
@@ -657,6 +658,21 @@ async fn put_hold(State(app): State<Arc<App>>, Json(r): Json<HoldReq>) -> Res {
 
 async fn delete_hold(State(app): State<Arc<App>>) -> Res {
     *app.live.hold.lock().unwrap() = None;
+    Ok(Json(json!({})))
+}
+
+#[derive(Deserialize)]
+struct GiveReq {
+    room: String,
+}
+
+/// Gives the lights to a Room that plays, until it stops.
+async fn give_lights(State(app): State<Arc<App>>, Json(r): Json<GiveReq>) -> Res {
+    let plays = app.live.status.lock().unwrap().rooms.iter().any(|s| s.id == r.room && s.playing.is_some());
+    if !plays {
+        return Err(bad("nothing plays in this room"));
+    }
+    *app.live.give.lock().unwrap() = Some(r.room);
     Ok(Json(json!({})))
 }
 

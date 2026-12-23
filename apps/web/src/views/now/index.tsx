@@ -6,6 +6,7 @@ import { AreaCard } from "./AreaCard";
 import { NowPlaying } from "./NowPlaying";
 import { QueueCard } from "./QueueCard";
 import { SyncCard } from "./SyncCard";
+import { TurnCard } from "./TurnCard";
 
 export function NowView() {
   const { cfg, status, go, room } = useApp();
@@ -41,6 +42,7 @@ export function NowView() {
       })}
 
       <NowPlaying />
+      <TurnCard />
       <div className="flex empty:hidden"><RoomPicker /></div>
       <SyncCard key={room} />
 

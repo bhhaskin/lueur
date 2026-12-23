@@ -46,8 +46,9 @@ export type Config = {
   jellyfin: { url: string; device?: string | null };
   libraries: Library[];
   look: Look;
-  /** By id; empty with a single TV. */
+  /** By id; kept but unused while `rooms_on` is off. */
   rooms: Record<string, Room>;
+  rooms_on: boolean;
   /** Who gets the lights when several rooms play; `order` lists room ids, highest first. */
   turns: { mode: "first" | "priority"; order: string[] };
   auto_analyze: boolean;
@@ -63,7 +64,7 @@ export type Config = {
 
 export type LiveChannel = { id: number; x: number; y: number; z: number; color: [number, number, number] };
 
-export type RoomStatus = { id: string; area: string | null; channels: LiveChannel[]; error: string | null };
+export type RoomStatus = { id: string; area: string | null; channels: LiveChannel[]; playing: string | null; error: string | null };
 
 export type Status = {
   player: {
@@ -156,6 +157,7 @@ export const api = {
   // The duration is in the URL so a new analysis isn't served from the browser cache.
   barcode: (path: string, duration: number) =>
     call<string[]>("GET", `barcode?path=${encodeURIComponent(path)}&d=${duration.toFixed(0)}`),
+  giveLights: (room: string) => call<object>("PUT", "lights", { room }),
   hold: (room: string, path: string, t: number) => call<object>("PUT", "hold", { room, path, t }),
   unhold: () => call<object>("DELETE", "hold"),
   analyze: (path: string) => call<{ queued: boolean }>("POST", "analyze", { path }),
